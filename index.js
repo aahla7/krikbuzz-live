@@ -2,13 +2,13 @@ const express = require('express');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const db = require('./db');
+const { startSimulator } = require('./simulator');
 
 const app = express();
 app.use(express.json());
 
 const JWT_SECRET = process.env.JWT_SECRET || 'dev-secret-change-me';
 
-// Checks the token in the "Authorization: Bearer <token>" header
 function requireAuth(req, res, next) {
   const header = req.headers.authorization || '';
   const token = header.startsWith('Bearer ') ? header.slice(7) : null;
@@ -21,7 +21,6 @@ function requireAuth(req, res, next) {
   }
 }
 
-// Only allows admins through, after requireAuth has run
 function requireAdmin(req, res, next) {
   if (req.user.role !== 'admin') return res.status(403).json({ error: 'admins only' });
   next();
@@ -71,12 +70,27 @@ app.post('/api/auth/login', (req, res) => {
   res.json({ token, user: { id: user.id, email: user.email, name: user.name, role: user.role } });
 });
 
-// Test route: returns who you are, only if your token is valid
 app.get('/api/me', requireAuth, (req, res) => {
   res.json({ user: req.user });
+});
+
+// Match list
+app.get('/api/matches', (req, res) => {
+  const matches = db.prepare('SELECT * FROM matches').all();
+  res.json({ matches });
+});
+
+// Every ball after the given sequence number, in order
+app.get('/api/matches/:id/balls', (req, res) => {
+  const since = Number(req.query.since || 0);
+  const balls = db
+    .prepare('SELECT * FROM balls WHERE match_id = ? AND seq > ? ORDER BY seq LIMIT 500')
+    .all(req.params.id, since);
+  res.json({ balls });
 });
 
 const PORT = process.env.PORT || 3000;
 app.listen(PORT, () => {
   console.log(`Server running on port ${PORT}`);
+  startSimulator('demo', 3000);
 });

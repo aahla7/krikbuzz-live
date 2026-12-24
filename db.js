@@ -10,6 +10,31 @@ db.exec(`
     name TEXT NOT NULL,
     role TEXT NOT NULL DEFAULT 'fan' CHECK (role IN ('fan', 'admin'))
   );
+
+  CREATE TABLE IF NOT EXISTS matches (
+    id TEXT PRIMARY KEY,
+    title TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'live'
+  );
+
+  CREATE TABLE IF NOT EXISTS balls (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    match_id TEXT NOT NULL REFERENCES matches(id),
+    seq INTEGER NOT NULL,
+    innings INTEGER NOT NULL,
+    over_no INTEGER NOT NULL,
+    ball_in_over INTEGER NOT NULL,
+    runs INTEGER NOT NULL,
+    is_wicket INTEGER NOT NULL DEFAULT 0,
+    commentary TEXT,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    UNIQUE (match_id, seq)
+  );
 `);
+
+// Create the always-live demo match once
+db.prepare(
+  "INSERT OR IGNORE INTO matches (id, title) VALUES ('demo', 'Demo Match: Team A vs Team B')"
+).run();
 
 module.exports = db;
