@@ -3,6 +3,8 @@ const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const db = require('./db');
 const { startSimulator } = require('./simulator');
+const http = require('http');
+const { attachRealtime } = require('./realtime');
 
 const app = express();
 app.use(express.json());
@@ -90,7 +92,10 @@ app.get('/api/matches/:id/balls', (req, res) => {
 });
 
 const PORT = process.env.PORT || 3000;
-app.listen(PORT, () => {
+const server = http.createServer(app);
+attachRealtime(server);
+
+server.listen(PORT, () => {
   console.log(`Server running on port ${PORT}`);
   startSimulator('demo', 3000);
 });
