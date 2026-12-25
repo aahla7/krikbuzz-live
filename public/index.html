@@ -1,110 +1,192 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Krikbuzz Live</title>
-  <style>
-    :root {
-      --bg: #0f172a; --card: #1e293b; --text: #f1f5f9; --muted: #94a3b8;
-      --accent: #22c55e; --warn: #f59e0b; --danger: #ef4444;
-    }
-    * { box-sizing: border-box; }
-    body { margin: 0; font-family: system-ui, sans-serif; background: var(--bg); color: var(--text); }
-    main { max-width: 720px; margin: 0 auto; padding: 12px; display: grid; gap: 12px; }
-    .card { background: var(--card); border-radius: 12px; padding: 14px; }
-    h1 { font-size: 20px; margin: 4px 0; }
-    h2 { font-size: 16px; margin: 0 0 8px; }
-    .score { font-size: 40px; font-weight: 700; }
-    .muted { color: var(--muted); font-size: 14px; }
-    .status { font-size: 13px; }
-    .live { color: var(--accent); }
-    .reconnecting { color: var(--warn); }
-    .ok { color: var(--accent); font-size: 14px; min-height: 18px; }
-    .error { color: var(--danger); font-size: 14px; min-height: 18px; }
-    button {
-      background: var(--accent); border: 0; border-radius: 8px; padding: 10px 14px;
-      font-size: 15px; color: #052e16; cursor: pointer; min-height: 44px;
-    }
-    button.secondary { background: #334155; color: var(--text); }
-    button:disabled { opacity: 0.5; cursor: not-allowed; }
-    input {
-      width: 100%; padding: 10px; border-radius: 8px; border: 1px solid #334155;
-      background: #0b1220; color: var(--text); font-size: 16px; min-height: 44px;
-    }
-    .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
-    .row > input { flex: 1; min-width: 0; }
-    .buckets button { flex: 1; }
-    ul { list-style: none; margin: 0; padding: 0; }
-    li { padding: 6px 0; border-bottom: 1px solid #334155; font-size: 15px; }
-    li.wicket { color: var(--danger); font-weight: 600; }
-    .scroll { max-height: 260px; overflow-y: auto; }
-    .hidden { display: none; }
-  </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Krikbuzz Live</title>
+<style>
+  :root {
+    --bg: #0b1020; --card: #151d33; --card2: #1c2748; --line: #2a3766;
+    --text: #eef2ff; --muted: #9aa6cf; --green: #22c55e; --yellow: #facc15;
+    --blue: #38bdf8; --purple: #a78bfa; --red: #ef4444; --radius: 16px;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; color: var(--text);
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    background: radial-gradient(1200px 600px at 10% -10%, #1e2d5c 0%, transparent 60%), var(--bg);
+  }
+  main { max-width: 1000px; margin: 0 auto; padding: 12px; display: grid; gap: 14px; }
+  header.top { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; padding: 4px 2px; }
+  .brand { font-weight: 800; font-size: 20px; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .pill {
+    font-size: 13px; padding: 6px 10px; border-radius: 999px; color: var(--muted);
+    background: var(--card2); border: 1px solid var(--line);
+    display: inline-flex; align-items: center; gap: 6px;
+  }
+  .pill.live { color: var(--green); border-color: #1f6b3d; }
+  .pill.live::before {
+    content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--green);
+    animation: pulse 1.4s infinite;
+  }
+  .pill.reconnecting { color: var(--yellow); border-color: #7a5f10; }
+  .card {
+    background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
+    padding: 16px; animation: rise .4s ease both;
+  }
+  h2 { font-size: 14px; margin: 0 0 10px; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; }
+  .hero { background: linear-gradient(135deg, #1d4ed8 0%, #7c3aed 100%); border: none; overflow: hidden; }
+  .tag { background: #fff; color: #1d4ed8; font-weight: 800; font-size: 11px; padding: 3px 8px; border-radius: 6px; letter-spacing: .08em; }
+  .score { font-size: clamp(44px, 10vw, 72px); font-weight: 900; line-height: 1; margin: 10px 0 6px; font-variant-numeric: tabular-nums; }
+  .score.bump { animation: bump .5s ease; }
+  .meta { color: #dbe4ff; font-size: 15px; }
+  .muted { color: var(--muted); font-size: 14px; }
+  .chips { display: flex; gap: 6px; margin-top: 14px; flex-wrap: wrap; min-height: 34px; }
+  .chip {
+    width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center;
+    font-weight: 800; font-size: 14px; background: #2a3766; animation: pop .35s ease both;
+  }
+  .chip.dot { background: #334155; color: #cbd5e1; }
+  .chip.run { background: #1e3a8a; }
+  .chip.four { background: var(--yellow); color: #422006; }
+  .chip.six { background: var(--purple); color: #2e1065; }
+  .chip.wkt { background: var(--red); }
+  .hero.flash-wkt { animation: shake .9s ease; }
+  .hero.flash-boundary { animation: glow .9s ease; }
+  .toast {
+    position: fixed; left: 50%; bottom: 20px; transform: translate(-50%, 160%);
+    background: #0f172a; border: 1px solid var(--line); padding: 12px 18px; border-radius: 12px;
+    font-weight: 700; transition: transform .35s ease; z-index: 10; box-shadow: 0 10px 30px rgba(0,0,0,.4);
+  }
+  .toast.show { transform: translate(-50%, 0); }
+  .toast.four { border-color: var(--yellow); color: var(--yellow); }
+  .toast.six { border-color: var(--purple); color: #c4b5fd; }
+  .toast.wkt { border-color: var(--red); color: #fca5a5; }
+  .grid { display: grid; gap: 14px; }
+  @media (min-width: 760px) {
+    .grid { grid-template-columns: 1fr 1fr; }
+    .span2 { grid-column: 1 / -1; }
+  }
+  ul { list-style: none; margin: 0; padding: 0; }
+  .scroll { max-height: 320px; overflow-y: auto; padding-right: 4px; }
+  .ball { display: flex; gap: 10px; align-items: flex-start; padding: 8px 0; border-bottom: 1px solid var(--line); animation: rise .3s ease both; }
+  .ball .over { min-width: 46px; font-weight: 700; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .ball .res { font-weight: 700; }
+  .ball.wicket .res { color: #fca5a5; }
+  .ball.four .res { color: var(--yellow); }
+  .ball.six .res { color: #c4b5fd; }
+  .ball .comm { color: var(--muted); font-size: 14px; margin-top: 2px; }
+  input {
+    flex: 1; min-width: 0; padding: 12px; border-radius: 12px; border: 1px solid var(--line);
+    background: #0b1224; color: var(--text); font-size: 16px; min-height: 46px;
+  }
+  input:focus, button:focus-visible, summary:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
+  button {
+    background: linear-gradient(135deg, #22c55e, #16a34a); border: 0; color: #052e16;
+    font-weight: 800; border-radius: 12px; padding: 12px 16px; font-size: 15px; min-height: 46px;
+    cursor: pointer; transition: transform .15s ease, box-shadow .2s ease;
+  }
+  button:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 6px 18px rgba(34,197,94,.35); }
+  button:active:not(:disabled) { transform: scale(.97); }
+  button.ghost { background: var(--card2); color: var(--text); border: 1px solid var(--line); }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  .buckets { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .buckets button.selected { background: linear-gradient(135deg, #a78bfa, #7c3aed); color: #fff; box-shadow: 0 6px 18px rgba(167,139,250,.4); }
+  .board li {
+    display: flex; justify-content: space-between; padding: 10px 12px; border-radius: 12px;
+    margin-bottom: 6px; background: var(--card2); font-weight: 600; animation: rise .3s ease both;
+  }
+  .board li.me { outline: 2px solid var(--blue); }
+  .board .pts { color: var(--yellow); font-variant-numeric: tabular-nums; }
+  .msg { padding: 8px 12px; border-radius: 14px; background: var(--card2); margin-bottom: 8px; max-width: 88%; animation: rise .25s ease both; }
+  .msg.mine { margin-left: auto; background: #1e40af; }
+  .msg .who { font-size: 12px; color: var(--muted); font-weight: 700; }
+  details summary { cursor: pointer; font-weight: 700; color: var(--blue); padding: 4px 0; }
+  .ok { color: var(--green); font-size: 14px; min-height: 18px; margin: 8px 0 0; }
+  .error { color: #fca5a5; font-size: 14px; min-height: 18px; margin: 8px 0 0; }
+  .empty { color: var(--muted); text-align: center; padding: 18px 0; font-size: 14px; }
+  .hidden { display: none !important; }
+  @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(34,197,94,.7); } 70% { box-shadow: 0 0 0 8px rgba(34,197,94,0); } 100% { box-shadow: 0 0 0 0 rgba(34,197,94,0); } }
+  @keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+  @keyframes pop { from { transform: scale(.4); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+  @keyframes bump { 0% { transform: scale(1); } 40% { transform: scale(1.12); color: var(--yellow); } 100% { transform: scale(1); } }
+  @keyframes shake { 0%, 100% { transform: translateX(0); } 20% { transform: translateX(-6px); } 40% { transform: translateX(6px); } 60% { transform: translateX(-4px); } 80% { transform: translateX(4px); } }
+  @keyframes glow { 0% { box-shadow: 0 0 0 0 rgba(250,204,21,.8); } 100% { box-shadow: 0 0 0 24px rgba(250,204,21,0); } }
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+</style>
 </head>
 <body>
 <main>
-  <header class="card">
-    <h1>Krikbuzz Live</h1>
-    <div id="conn" class="status">Connecting…</div>
+  <header class="top">
+    <div class="brand">🏏 Krikbuzz Live</div>
+    <div class="row">
+      <span id="userChip" class="pill hidden"></span>
+      <button id="logoutBtn" class="ghost hidden" type="button" onclick="logout()">Log out</button>
+      <span id="conn" class="pill">Connecting…</span>
+    </div>
   </header>
 
-  <section class="card" aria-live="polite">
-    <h2>Scoreboard</h2>
-    <div id="score" class="score">—</div>
-    <div id="scoreMeta" class="muted">Loading…</div>
+  <section class="card hero" id="hero">
+    <div class="row"><span class="tag">LIVE</span><span>Demo Match: Team A vs Team B</span></div>
+    <div id="score" class="score">–/–</div>
+    <div id="scoreMeta" class="meta">Loading…</div>
+    <div id="thisOver" class="chips" aria-label="This over"></div>
   </section>
 
-  <section class="card">
-    <h2>Ball by ball</h2>
-    <ul id="feed" class="scroll" aria-live="polite">
-      <li class="muted">Waiting for the first ball…</li>
-    </ul>
-  </section>
+  <div class="grid">
+    <section class="card span2">
+      <h2>Ball by ball</h2>
+      <ul id="feed" class="scroll" aria-live="polite">
+        <li class="empty">Waiting for the first ball…</li>
+      </ul>
+    </section>
 
-  <section class="card">
-    <h2>Your account</h2>
-    <div id="signedIn" class="row hidden">
-      <span id="signedInAs"></span>
-      <button type="button" class="secondary" onclick="logout()">Log out</button>
-    </div>
-    <form id="authForm" class="row" onsubmit="event.preventDefault(); auth('login')">
-      <input id="name" placeholder="Name (for sign up)" autocomplete="name">
-      <input id="email" type="email" placeholder="Email" autocomplete="email" required>
-      <input id="password" type="password" placeholder="Password (6+ characters)" autocomplete="current-password" required>
-      <button type="submit">Log in</button>
-      <button type="button" class="secondary" onclick="auth('signup')">Sign up</button>
-    </form>
-    <p id="authError" class="error" role="alert"></p>
-  </section>
+    <section class="card">
+      <h2>Predict the next over</h2>
+      <p id="overInfo" class="meta">Loading…</p>
+      <p class="muted">Locks when the over starts. Right bucket: 10 pts. Neighbouring bucket: 3 pts.</p>
+      <div class="buckets">
+        <button type="button" data-needs-login data-bucket="0-5" onclick="predict('0-5')">0–5</button>
+        <button type="button" data-needs-login data-bucket="6-10" onclick="predict('6-10')">6–10</button>
+        <button type="button" data-needs-login data-bucket="11+" onclick="predict('11+')">11+</button>
+      </div>
+      <p id="predictStatus" class="ok"></p>
+      <p id="predictError" class="error" role="alert"></p>
+    </section>
 
-  <section class="card">
-    <h2>Predict the next over</h2>
-    <p id="overInfo" class="muted">Loading…</p>
-    <div class="row buckets">
-      <button type="button" data-needs-login class="secondary" onclick="predict('0-5')">0–5 runs</button>
-      <button type="button" data-needs-login class="secondary" onclick="predict('6-10')">6–10 runs</button>
-      <button type="button" data-needs-login class="secondary" onclick="predict('11+')">11+ runs</button>
-    </div>
-    <p id="predictStatus" class="ok"></p>
-    <p id="predictError" class="error" role="alert"></p>
-  </section>
+    <section class="card">
+      <h2>Leaderboard</h2>
+      <ul id="board" class="board"><li class="empty">Loading…</li></ul>
+    </section>
 
-  <section class="card">
-    <h2>Leaderboard</h2>
-    <ul id="board"><li class="muted">Loading…</li></ul>
-  </section>
+    <section class="card">
+      <h2>Fan chat</h2>
+      <div id="chat" class="scroll"><div class="empty">Loading…</div></div>
+      <form id="chatForm" class="row" onsubmit="sendChat(event)" style="margin-top: 10px;">
+        <input id="chatText" maxlength="280" placeholder="Say something…" aria-label="Chat message" data-needs-login>
+        <button type="submit" data-needs-login>Send</button>
+      </form>
+      <p id="chatError" class="error" role="alert"></p>
+    </section>
 
-  <section class="card">
-    <h2>Fan chat</h2>
-    <ul id="chat" class="scroll"><li class="muted">Loading…</li></ul>
-    <form id="chatForm" class="row" onsubmit="sendChat(event)" style="margin-top: 8px;">
-      <input id="chatText" maxlength="280" placeholder="Say something" data-needs-login aria-label="Chat message">
-      <button type="submit" data-needs-login>Send</button>
-    </form>
-    <p id="chatError" class="error" role="alert"></p>
-  </section>
+    <section class="card" id="authSection">
+      <details id="authDetails" open>
+        <summary>Log in or sign up to predict and chat</summary>
+        <form id="authForm" class="row" style="margin-top: 10px;" onsubmit="event.preventDefault(); auth('login')">
+          <input id="name" placeholder="Name (sign up only)" autocomplete="name">
+          <input id="email" type="email" placeholder="Email" autocomplete="email" required>
+          <input id="password" type="password" placeholder="Password (6+ characters)" autocomplete="current-password" required>
+          <button type="submit">Log in</button>
+          <button type="button" class="ghost" onclick="auth('signup')">Sign up</button>
+        </form>
+        <p id="authError" class="error" role="alert"></p>
+      </details>
+    </section>
+  </div>
 </main>
+
+<div id="toast" class="toast" role="status" aria-live="assertive"></div>
 
 <script>
   const MATCH = 'demo';
@@ -112,13 +194,17 @@
 
   let token = localStorage.getItem('token');
   let user = JSON.parse(localStorage.getItem('user') || 'null');
-  let openOver = null;
+  let openOver = null;      // { innings, over, key } of the over open for predictions
+  let mySelection = null;   // your pick for the open over
   let lastSeq = 0;
   let socket = null;
   let retryMs = 1000;
   let refreshTimer = null;
+  let toastTimer = null;
+  let replayUntil = 0;      // ignore alerts while old balls are being replayed
+  let overKey = null;
+  let overBalls = [];
 
-  // Calls the server. Adds the login token when we have one.
   async function api(path, options = {}) {
     const headers = { 'Content-Type': 'application/json' };
     if (token) headers.Authorization = `Bearer ${token}`;
@@ -128,11 +214,36 @@
     return data;
   }
 
+  function toast(text, kind = '') {
+    const t = $('toast');
+    t.textContent = text;
+    t.className = `toast show ${kind}`;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { t.className = 'toast'; }, 2200);
+  }
+
+  function flashHero(cls) {
+    const h = $('hero');
+    h.classList.remove('flash-wkt', 'flash-boundary');
+    void h.offsetWidth; // restart the animation
+    h.classList.add(cls);
+    setTimeout(() => h.classList.remove(cls), 1000);
+  }
+
+  function setConn(text, cls) {
+    $('conn').textContent = text;
+    $('conn').className = `pill ${cls || ''}`;
+  }
+
+  // ----- Account -----
+
   function renderAuth() {
-    $('authForm').classList.toggle('hidden', !!user);
-    $('signedIn').classList.toggle('hidden', !user);
-    $('signedInAs').textContent = user ? `Signed in as ${user.name}` : '';
+    $('userChip').classList.toggle('hidden', !user);
+    $('logoutBtn').classList.toggle('hidden', !user);
+    $('userChip').textContent = user ? `👋 ${user.name}` : '';
+    $('authSection').classList.toggle('hidden', !!user);
     document.querySelectorAll('[data-needs-login]').forEach((el) => { el.disabled = !user; });
+    renderBucketSelection();
   }
 
   async function auth(kind) {
@@ -151,6 +262,7 @@
       $('password').value = '';
       renderAuth();
       loadNextOver();
+      toast(`Welcome, ${user.name}!`);
     } catch (err) {
       $('authError').textContent = err.message;
     }
@@ -159,15 +271,26 @@
   function logout() {
     token = null;
     user = null;
+    mySelection = null;
     localStorage.removeItem('token');
     localStorage.removeItem('user');
     renderAuth();
+    toast('Logged out');
   }
+
+  // ----- Scoreboard and overs -----
 
   async function loadScore() {
     try {
       const s = await api(`/api/matches/${MATCH}/scoreboard`);
-      $('score').textContent = `${s.runs}/${s.wickets}`;
+      const el = $('score');
+      const text = `${s.runs}/${s.wickets}`;
+      if (el.textContent !== text) {
+        el.textContent = text;
+        el.classList.remove('bump');
+        void el.offsetWidth;
+        el.classList.add('bump');
+      }
       $('scoreMeta').textContent = `Innings ${s.innings} · Overs ${s.overs} · Run rate ${s.runRate}`;
     } catch (err) {
       $('scoreMeta').textContent = 'Could not load the scoreboard';
@@ -176,30 +299,62 @@
 
   async function loadNextOver() {
     try {
-      openOver = await api(`/api/matches/${MATCH}/next-over`);
-      $('overInfo').textContent = `Open now: innings ${openOver.innings}, over ${openOver.over}`;
+      const next = await api(`/api/matches/${MATCH}/next-over`);
+      const key = `${next.innings}-${next.over}`;
+      if (mySelection && mySelection.key !== key) mySelection = null;
+      openOver = { innings: next.innings, over: next.over, key };
+      $('overInfo').textContent = `Innings ${next.innings}, over ${next.over} is open now`;
     } catch (err) {
       openOver = null;
       $('overInfo').textContent = 'Could not load the open over';
     }
+    renderBucketSelection();
+  }
+
+  function renderBucketSelection() {
+    document.querySelectorAll('.buckets button').forEach((btn) => {
+      btn.classList.toggle('selected', !!mySelection && mySelection.bucket === btn.dataset.bucket);
+    });
+    $('predictStatus').textContent = mySelection
+      ? `Your pick: ${mySelection.bucket} for innings ${mySelection.innings}, over ${mySelection.over}`
+      : '';
   }
 
   async function predict(bucket) {
     $('predictError').textContent = '';
-    $('predictStatus').textContent = '';
     if (!openOver) await loadNextOver();
     if (!openOver) return;
+    const target = openOver;
     try {
       await api(`/api/matches/${MATCH}/predictions`, {
         method: 'POST',
-        body: JSON.stringify({ innings: openOver.innings, over: openOver.over, bucket }),
+        body: JSON.stringify({ innings: target.innings, over: target.over, bucket }),
       });
-      $('predictStatus').textContent = `Saved: ${bucket} for innings ${openOver.innings}, over ${openOver.over}`;
+      mySelection = { key: target.key, bucket, innings: target.innings, over: target.over };
+      toast(`Predicted ${bucket} ✓`);
+      renderBucketSelection();
     } catch (err) {
       $('predictError').textContent = err.message;
+      loadNextOver();
     }
-    loadNextOver();
   }
+
+  function chipFor(ball) {
+    const chip = document.createElement('span');
+    const kind = ball.is_wicket ? 'wkt' : ball.runs === 4 ? 'four' : ball.runs === 6 ? 'six' : ball.runs === 0 ? 'dot' : 'run';
+    chip.className = `chip ${kind}`;
+    chip.textContent = ball.is_wicket ? 'W' : ball.runs;
+    chip.title = `${ball.over_no}.${ball.ball_in_over}`;
+    return chip;
+  }
+
+  function renderOver() {
+    const box = $('thisOver');
+    box.innerHTML = '';
+    overBalls.slice(-6).forEach((ball) => box.appendChild(chipFor(ball)));
+  }
+
+  // ----- Leaderboard -----
 
   async function loadLeaderboard() {
     const board = $('board');
@@ -207,38 +362,62 @@
       const { leaderboard } = await api(`/api/matches/${MATCH}/leaderboard`);
       board.innerHTML = '';
       if (!leaderboard.length) {
-        board.innerHTML = '<li class="muted">No scored predictions yet</li>';
+        board.innerHTML = '<li class="empty">No scored predictions yet. Make a pick to get on the board!</li>';
         return;
       }
-      for (const row of leaderboard) {
+      const medals = ['🥇', '🥈', '🥉'];
+      leaderboard.forEach((row, i) => {
         const li = document.createElement('li');
-        li.textContent = `${row.name}: ${row.points} pts`;
+        if (user && row.user_id === user.id) li.classList.add('me');
+        const name = document.createElement('span');
+        name.textContent = `${medals[i] || `#${i + 1}`}  ${row.name}`;
+        const pts = document.createElement('span');
+        pts.className = 'pts';
+        pts.textContent = `${row.points} pts`;
+        li.append(name, pts);
         board.appendChild(li);
-      }
+      });
     } catch (err) {
       board.innerHTML = '<li class="error">Could not load the leaderboard</li>';
     }
   }
 
+  // ----- Chat -----
+
+  function chatBubble(msg) {
+    const div = document.createElement('div');
+    div.className = 'msg' + (user && msg.user_id === user.id ? ' mine' : '');
+    const who = document.createElement('div');
+    who.className = 'who';
+    who.textContent = msg.name;
+    const text = document.createElement('div');
+    text.textContent = msg.text;
+    div.append(who, text);
+    return div;
+  }
+
   function addChat(msg) {
-    const list = $('chat');
-    const placeholder = list.querySelector('.muted');
-    if (placeholder) placeholder.remove();
-    const li = document.createElement('li');
-    li.textContent = `${msg.name}: ${msg.text}`;
-    list.appendChild(li);
-    while (list.children.length > 100) list.firstChild.remove();
-    list.scrollTop = list.scrollHeight;
+    const box = $('chat');
+    const empty = box.querySelector('.empty');
+    if (empty) empty.remove();
+    box.appendChild(chatBubble(msg));
+    while (box.children.length > 100) box.firstChild.remove();
+    box.scrollTop = box.scrollHeight;
   }
 
   async function loadChat() {
+    const box = $('chat');
     try {
       const { messages } = await api(`/api/matches/${MATCH}/chat`);
-      $('chat').innerHTML = '';
-      if (!messages.length) $('chat').innerHTML = '<li class="muted">No messages yet</li>';
-      messages.forEach(addChat);
+      box.innerHTML = '';
+      if (!messages.length) {
+        box.innerHTML = '<div class="empty">No messages yet. Start the chat!</div>';
+        return;
+      }
+      messages.forEach((m) => box.appendChild(chatBubble(m)));
+      box.scrollTop = box.scrollHeight;
     } catch (err) {
-      $('chat').innerHTML = '<li class="error">Could not load chat</li>';
+      box.innerHTML = '<div class="error">Could not load chat</div>';
     }
   }
 
@@ -249,7 +428,7 @@
     const text = input.value.trim();
     if (!text) return;
     try {
-      // Don't add it here. It arrives through the live connection, like everyone else's messages.
+      // The message appears through the live connection, the same way for everyone
       await api(`/api/matches/${MATCH}/chat`, { method: 'POST', body: JSON.stringify({ text }) });
       input.value = '';
     } catch (err) {
@@ -257,7 +436,9 @@
     }
   }
 
-  // Refresh the totals at most once every 300 ms, so a big replay doesn't flood the server
+  // ----- Live feed -----
+
+  // Refresh totals at most once every 300 ms, so a big replay doesn't flood the server
   function scheduleRefresh() {
     if (refreshTimer) return;
     refreshTimer = setTimeout(() => {
@@ -268,41 +449,61 @@
     }, 300);
   }
 
-    function handleBall(ball) {
+  function handleBall(ball) {
     if (ball.seq <= lastSeq) return; // already shown
     lastSeq = ball.seq;
 
+    const key = `${ball.innings}-${ball.over_no}`;
+    if (key !== overKey) {
+      overKey = key;
+      overBalls = [];
+    }
+    overBalls.push(ball);
+    renderOver();
+
     const feed = $('feed');
-    const placeholder = feed.querySelector('.muted');
-    if (placeholder) placeholder.remove();
+    const empty = feed.querySelector('.empty');
+    if (empty) empty.remove();
 
+    const kind = ball.is_wicket ? 'wicket' : ball.runs === 4 ? 'four' : ball.runs === 6 ? 'six' : '';
     const li = document.createElement('li');
+    li.className = `ball ${kind}`;
     li.dataset.seq = ball.seq;
-    if (ball.is_wicket) li.className = 'wicket';
 
-    const head = document.createElement('div');
-    const result = ball.is_wicket ? 'WICKET' : `${ball.runs} run${ball.runs === 1 ? '' : 's'}`;
-    head.textContent = `${ball.over_no}.${ball.ball_in_over}  ${result}`;
+    const over = document.createElement('div');
+    over.className = 'over';
+    over.textContent = `${ball.over_no}.${ball.ball_in_over}`;
 
-    const comment = document.createElement('div');
-    comment.className = 'commentary muted';
-    comment.textContent = ball.commentary || '';
+    const body = document.createElement('div');
+    const res = document.createElement('div');
+    res.className = 'res';
+    res.textContent = ball.is_wicket
+      ? 'WICKET!'
+      : ball.runs === 0 ? 'Dot ball'
+      : ball.runs === 4 ? 'FOUR'
+      : ball.runs === 6 ? 'SIX'
+      : `${ball.runs} run${ball.runs === 1 ? '' : 's'}`;
+    const comm = document.createElement('div');
+    comm.className = 'comm';
+    comm.textContent = ball.commentary || '';
+    body.append(res, comm);
+    li.append(over, body);
 
-    li.append(head, comment);
     feed.prepend(li);
-    while (feed.children.length > 30) feed.lastChild.remove();
+    while (feed.children.length > 40) feed.lastChild.remove();
+
+    if (Date.now() > replayUntil) {
+      if (ball.is_wicket) { toast('WICKET! 🎯', 'wkt'); flashHero('flash-wkt'); }
+      else if (ball.runs === 6) { toast('SIX! 💥', 'six'); flashHero('flash-boundary'); }
+      else if (ball.runs === 4) { toast('FOUR! 🔥', 'four'); flashHero('flash-boundary'); }
+    }
 
     scheduleRefresh();
   }
 
   function setCommentary(c) {
-    const el = document.querySelector(`#feed li[data-seq="${c.seq}"] .commentary`);
+    const el = document.querySelector(`#feed li[data-seq="${c.seq}"] .comm`);
     if (el) el.textContent = c.text;
-  }
-
-  function setConn(text, cls) {
-    $('conn').textContent = text;
-    $('conn').className = `status ${cls || ''}`;
   }
 
   // Connects, asking for every ball after the last one shown
@@ -313,13 +514,14 @@
     socket.onopen = () => {
       setConn('Live', 'live');
       retryMs = 1000;
+      replayUntil = Date.now() + 1500;
     };
 
     socket.onmessage = (event) => {
       const msg = JSON.parse(event.data);
       if (msg.type === 'ball') handleBall(msg);
-      if (msg.type === 'chat') addChat(msg);
-      if (msg.type === 'commentary')setCommentary(msg);
+      else if (msg.type === 'chat') addChat(msg);
+      else if (msg.type === 'commentary') setCommentary(msg);
     };
 
     socket.onclose = () => {
