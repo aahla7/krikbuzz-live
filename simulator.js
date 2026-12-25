@@ -4,9 +4,8 @@ const db = require('./db');
 const OUTCOMES = [0, 0, 1, 1, 1, 2, 4, 6];
 const WICKET_CHANCE = 0.05;
 
-// Other parts of the server listen here for new balls
 const ballEvents = new EventEmitter();
-ballEvents.setMaxListeners(0); // allow many connected fans without warnings
+ballEvents.setMaxListeners(0);
 
 const lastSeqQuery = db.prepare(
   'SELECT COALESCE(MAX(seq), 0) AS last FROM balls WHERE match_id = ?'
@@ -28,19 +27,21 @@ function nextBall(matchId) {
   const runs = isWicket ? 0 : OUTCOMES[Math.floor(Math.random() * OUTCOMES.length)];
 
   const result = insertBall.run(matchId, seq, innings, overNo, ballInOver, runs, isWicket);
-
-  // Return the saved row, exactly as it's stored
   return ballById.get(Number(result.lastInsertRowid));
 }
 
-function startSimulator(matchId = 'demo', everyMs = 3000) {
-  setInterval(() => {
-    const ball = nextBall(matchId);
-    ballEvents.emit('ball', ball);
-    console.log(
-      `Ball ${ball.seq} (over ${ball.over_no}.${ball.ball_in_over}): ${ball.runs} run(s)${ball.is_wicket ? ', WICKET' : ''}`
-    );
-  }, everyMs);
+// Creates one ball, announces it to everyone, and returns it
+function simulateBall(matchId = 'demo') {
+  const ball = nextBall(matchId);
+  ballEvents.emit('ball', ball);
+  console.log(
+    `Ball ${ball.seq} (over ${ball.over_no}.${ball.ball_in_over}): ${ball.runs} run(s)${ball.is_wicket ? ', WICKET' : ''}`
+  );
+  return ball;
 }
 
-module.exports = { startSimulator, ballEvents };
+function startSimulator(matchId = 'demo', everyMs = 3000) {
+  setInterval(() => simulateBall(matchId), everyMs);
+}
+
+module.exports = { startSimulator, simulateBall, ballEvents };
