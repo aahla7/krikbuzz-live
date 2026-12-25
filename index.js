@@ -7,9 +7,12 @@ const http = require('http');
 const { attachRealtime } = require('./realtime');
 const { registerPredictionRoutes } = require('./predictions');
 const { registerChatRoutes } = require('./chat');
+const path = require('path');
+const { registerScoreboardRoute } = require('./scoreboard');
 
 const app = express();
 app.use(express.json());
+app.use(express.static(path.join(__dirname, 'public')));
 
 const JWT_SECRET = process.env.JWT_SECRET || 'dev-secret-change-me';
 
@@ -95,6 +98,7 @@ app.get('/api/matches/:id/balls', (req, res) => {
 
 registerPredictionRoutes(app, requireAuth);
 registerChatRoutes(app, requireAuth);
+registerScoreboardRoute(app);
 const PORT = process.env.PORT || 3000;
 const server = http.createServer(app);
 attachRealtime(server);

@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Krikbuzz Live</title>
+  <style>
+    :root {
+      --bg: #0f172a; --card: #1e293b; --text: #f1f5f9; --muted: #94a3b8;
+      --accent: #22c55e; --warn: #f59e0b; --danger: #ef4444;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: system-ui, sans-serif; background: var(--bg); color: var(--text); }
+    main { max-width: 720px; margin: 0 auto; padding: 12px; display: grid; gap: 12px; }
+    .card { background: var(--card); border-radius: 12px; padding: 14px; }
+    h1 { font-size: 20px; margin: 4px 0; }
+    h2 { font-size: 16px; margin: 0 0 8px; }
+    .score { font-size: 40px; font-weight: 700; }
+    .muted { color: var(--muted); font-size: 14px; }
+    .status { font-size: 13px; }
+    .live { color: var(--accent); }
+    .reconnecting { color: var(--warn); }
+    .ok { color: var(--accent); font-size: 14px; min-height: 18px; }
+    .error { color: var(--danger); font-size: 14px; min-height: 18px; }
+    button {
+      background: var(--accent); border: 0; border-radius: 8px; padding: 10px 14px;
+      font-size: 15px; color: #052e16; cursor: pointer; min-height: 44px;
+    }
+    button.secondary { background: #334155; color: var(--text); }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    input {
+      width: 100%; padding: 10px; border-radius: 8px; border: 1px solid #334155;
+      background: #0b1220; color: var(--text); font-size: 16px; min-height: 44px;
+    }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .row > input { flex: 1; min-width: 0; }
+    .buckets button { flex: 1; }
+    ul { list-style: none; margin: 0; padding: 0; }
+    li { padding: 6px 0; border-bottom: 1px solid #334155; font-size: 15px; }
+    li.wicket { color: var(--danger); font-weight: 600; }
+    .scroll { max-height: 260px; overflow-y: auto; }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+<main>
+  <header class="card">
+    <h1>Krikbuzz Live</h1>
+    <div id="conn" class="status">Connecting…</div>
+  </header>
+
+  <section class="card" aria-live="polite">
+    <h2>Scoreboard</h2>
+    <div id="score" class="score">—</div>
+    <div id="scoreMeta" class="muted">Loading…</div>
+  </section>
+
+  <section class="card">
+    <h2>Ball by ball</h2>
+    <ul id="feed" class="scroll" aria-live="polite">
+      <li class="muted">Waiting for the first ball…</li>
+    </ul>
+  </section>
+
+  <section class="card">
+    <h2>Your account</h2>
+    <div id="signedIn" class="row hidden">
+      <span id="signedInAs"></span>
+      <button type="button" class="secondary" onclick="logout()">Log out</button>
+    </div>
+    <form id="authForm" class="row" onsubmit="event.preventDefault(); auth('login')">
+      <input id="name" placeholder="Name (for sign up)" autocomplete="name">
+      <input id="email" type="email" placeholder="Email" autocomplete="email" required>
+      <input id="password" type="password" placeholder="Password (6+ characters)" autocomplete="current-password" required>
+      <button type="submit">Log in</button>
+      <button type="button" class="secondary" onclick="auth('signup')">Sign up</button>
+    </form>
+    <p id="authError" class="error" role="alert"></p>
+  </section>
+
+  <section class="card">
+    <h2>Predict the next over</h2>
+    <p id="overInfo" class="muted">Loading…</p>
+    <div class="row buckets">
+      <button type="button" data-needs-login class="secondary" onclick="predict('0-5')">0–5 runs</button>
+      <button type="button" data-needs-login class="secondary" onclick="predict('6-10')">6–10 runs</button>
+      <button type="button" data-needs-login class="secondary" onclick="predict('11+')">11+ runs</button>
+    </div>
+    <p id="predictStatus" class="ok"></p>
+    <p id="predictError" class="error" role="alert"></p>
+  </section>
+
+  <section class="card">
+    <h2>Leaderboard</h2>
+    <ul id="board"><li class="muted">Loading…</li></ul>
+  </section>
+
+  <section class="card">
+    <h2>Fan chat</h2>
+    <ul id="chat" class="scroll"><li class="muted">Loading…</li></ul>
+    <form id="chatForm" class="row" onsubmit="sendChat(event)" style="margin-top: 8px;">
+      <input id="chatText" maxlength="280" placeholder="Say something" data-needs-login aria-label="Chat message">
+      <button type="submit" data-needs-login>Send</button>
+    </form>
+    <p id="chatError" class="error" role="alert"></p>
+  </section>
+</main>
+
+<script>
+  const MATCH = 'demo';
+  const $ = (id) => document.getElementById(id);
+
+  let token = localStorage.getItem('token');
+  let user = JSON.parse(localStorage.getItem('user') || 'null');
+  let openOver = null;
+  let lastSeq = 0;
+  let socket = null;
+  let retryMs = 1000;
+  let refreshTimer = null;
+
+  // Calls the server. Adds the login token when we have one.
+  async function api(path, options = {}) {
+    const headers = { 'Content-Type': 'application/json' };
+    if (token) headers.Authorization = `Bearer ${token}`;
+    const res = await fetch(path, { ...options, headers });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || `Request failed (${res.status})`);
+    return data;
+  }
+
+  function renderAuth() {
+    $('authForm').classList.toggle('hidden', !!user);
+    $('signedIn').classList.toggle('hidden', !user);
+    $('signedInAs').textContent = user ? `Signed in as ${user.name}` : '';
+    document.querySelectorAll('[data-needs-login]').forEach((el) => { el.disabled = !user; });
+  }
+
+  async function auth(kind) {
+    $('authError').textContent = '';
+    const body = { email: $('email').value.trim(), password: $('password').value };
+    if (kind === 'signup') body.name = $('name').value.trim();
+    try {
+      const data = await api(kind === 'signup' ? '/api/auth/signup' : '/api/auth/login', {
+        method: 'POST',
+        body: JSON.stringify(body),
+      });
+      token = data.token;
+      user = data.user;
+      localStorage.setItem('token', token);
+      localStorage.setItem('user', JSON.stringify(user));
+      $('password').value = '';
+      renderAuth();
+      loadNextOver();
+    } catch (err) {
+      $('authError').textContent = err.message;
+    }
+  }
+
+  function logout() {
+    token = null;
+    user = null;
+    localStorage.removeItem('token');
+    localStorage.removeItem('user');
+    renderAuth();
+  }
+
+  async function loadScore() {
+    try {
+      const s = await api(`/api/matches/${MATCH}/scoreboard`);
+      $('score').textContent = `${s.runs}/${s.wickets}`;
+      $('scoreMeta').textContent = `Innings ${s.innings} · Overs ${s.overs} · Run rate ${s.runRate}`;
+    } catch (err) {
+      $('scoreMeta').textContent = 'Could not load the scoreboard';
+    }
+  }
+
+  async function loadNextOver() {
+    try {
+      openOver = await api(`/api/matches/${MATCH}/next-over`);
+      $('overInfo').textContent = `Open now: innings ${openOver.innings}, over ${openOver.over}`;
+    } catch (err) {
+      openOver = null;
+      $('overInfo').textContent = 'Could not load the open over';
+    }
+  }
+
+  async function predict(bucket) {
+    $('predictError').textContent = '';
+    $('predictStatus').textContent = '';
+    if (!openOver) await loadNextOver();
+    if (!openOver) return;
+    try {
+      await api(`/api/matches/${MATCH}/predictions`, {
+        method: 'POST',
+        body: JSON.stringify({ innings: openOver.innings, over: openOver.over, bucket }),
+      });
+      $('predictStatus').textContent = `Saved: ${bucket} for innings ${openOver.innings}, over ${openOver.over}`;
+    } catch (err) {
+      $('predictError').textContent = err.message;
+    }
+    loadNextOver();
+  }
+
+  async function loadLeaderboard() {
+    const board = $('board');
+    try {
+      const { leaderboard } = await api(`/api/matches/${MATCH}/leaderboard`);
+      board.innerHTML = '';
+      if (!leaderboard.length) {
+        board.innerHTML = '<li class="muted">No scored predictions yet</li>';
+        return;
+      }
+      for (const row of leaderboard) {
+        const li = document.createElement('li');
+        li.textContent = `${row.name}: ${row.points} pts`;
+        board.appendChild(li);
+      }
+    } catch (err) {
+      board.innerHTML = '<li class="error">Could not load the leaderboard</li>';
+    }
+  }
+
+  function addChat(msg) {
+    const list = $('chat');
+    const placeholder = list.querySelector('.muted');
+    if (placeholder) placeholder.remove();
+    const li = document.createElement('li');
+    li.textContent = `${msg.name}: ${msg.text}`;
+    list.appendChild(li);
+    while (list.children.length > 100) list.firstChild.remove();
+    list.scrollTop = list.scrollHeight;
+  }
+
+  async function loadChat() {
+    try {
+      const { messages } = await api(`/api/matches/${MATCH}/chat`);
+      $('chat').innerHTML = '';
+      if (!messages.length) $('chat').innerHTML = '<li class="muted">No messages yet</li>';
+      messages.forEach(addChat);
+    } catch (err) {
+      $('chat').innerHTML = '<li class="error">Could not load chat</li>';
+    }
+  }
+
+  async function sendChat(event) {
+    event.preventDefault();
+    $('chatError').textContent = '';
+    const input = $('chatText');
+    const text = input.value.trim();
+    if (!text) return;
+    try {
+      // Don't add it here. It arrives through the live connection, like everyone else's messages.
+      await api(`/api/matches/${MATCH}/chat`, { method: 'POST', body: JSON.stringify({ text }) });
+      input.value = '';
+    } catch (err) {
+      $('chatError').textContent = err.message;
+    }
+  }
+
+  // Refresh the totals at most once every 300 ms, so a big replay doesn't flood the server
+  function scheduleRefresh() {
+    if (refreshTimer) return;
+    refreshTimer = setTimeout(() => {
+      refreshTimer = null;
+      loadScore();
+      loadNextOver();
+      loadLeaderboard();
+    }, 300);
+  }
+
+  function handleBall(ball) {
+    if (ball.seq <= lastSeq) return; // already shown
+    lastSeq = ball.seq;
+
+    const feed = $('feed');
+    const placeholder = feed.querySelector('.muted');
+    if (placeholder) placeholder.remove();
+
+    const li = document.createElement('li');
+    if (ball.is_wicket) li.className = 'wicket';
+    const result = ball.is_wicket ? 'WICKET' : `${ball.runs} run${ball.runs === 1 ? '' : 's'}`;
+    li.textContent = `${ball.over_no}.${ball.ball_in_over}  ${result}`;
+    feed.prepend(li);
+    while (feed.children.length > 30) feed.lastChild.remove();
+
+    scheduleRefresh();
+  }
+
+  function setConn(text, cls) {
+    $('conn').textContent = text;
+    $('conn').className = `status ${cls || ''}`;
+  }
+
+  // Connects, asking for every ball after the last one shown
+  function connect() {
+    const proto = location.protocol === 'https:' ? 'wss' : 'ws';
+    socket = new WebSocket(`${proto}://${location.host}/ws?matchId=${MATCH}&since=${lastSeq}`);
+
+    socket.onopen = () => {
+      setConn('Live', 'live');
+      retryMs = 1000;
+    };
+
+    socket.onmessage = (event) => {
+      const msg = JSON.parse(event.data);
+      if (msg.type === 'ball') handleBall(msg);
+      if (msg.type === 'chat') addChat(msg);
+    };
+
+    socket.onclose = () => {
+      setConn(`Reconnecting in ${Math.round(retryMs / 1000)}s…`, 'reconnecting');
+      setTimeout(connect, retryMs);
+      retryMs = Math.min(retryMs * 2, 10000);
+    };
+  }
+
+  renderAuth();
+  loadScore();
+  loadNextOver();
+  loadLeaderboard();
+  loadChat();
+  connect();
+</script>
+</body>
+</html>
