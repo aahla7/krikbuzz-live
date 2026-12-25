@@ -268,7 +268,7 @@
     }, 300);
   }
 
-  function handleBall(ball) {
+    function handleBall(ball) {
     if (ball.seq <= lastSeq) return; // already shown
     lastSeq = ball.seq;
 
@@ -277,13 +277,27 @@
     if (placeholder) placeholder.remove();
 
     const li = document.createElement('li');
+    li.dataset.seq = ball.seq;
     if (ball.is_wicket) li.className = 'wicket';
+
+    const head = document.createElement('div');
     const result = ball.is_wicket ? 'WICKET' : `${ball.runs} run${ball.runs === 1 ? '' : 's'}`;
-    li.textContent = `${ball.over_no}.${ball.ball_in_over}  ${result}`;
+    head.textContent = `${ball.over_no}.${ball.ball_in_over}  ${result}`;
+
+    const comment = document.createElement('div');
+    comment.className = 'commentary muted';
+    comment.textContent = ball.commentary || '';
+
+    li.append(head, comment);
     feed.prepend(li);
     while (feed.children.length > 30) feed.lastChild.remove();
 
     scheduleRefresh();
+  }
+
+  function setCommentary(c) {
+    const el = document.querySelector(`#feed li[data-seq="${c.seq}"] .commentary`);
+    if (el) el.textContent = c.text;
   }
 
   function setConn(text, cls) {
@@ -305,6 +319,7 @@
       const msg = JSON.parse(event.data);
       if (msg.type === 'ball') handleBall(msg);
       if (msg.type === 'chat') addChat(msg);
+      if (msg.type === 'commentary')setCommentary(msg);
     };
 
     socket.onclose = () => {

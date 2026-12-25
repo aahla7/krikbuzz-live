@@ -2,6 +2,7 @@ const { WebSocketServer, WebSocket } = require('ws');
 const db = require('./db');
 const { ballEvents } = require('./simulator');
 const { chatEvents } = require('./chat');
+const { commentaryEvents } = require('./commentary');
 
 const matchExists = db.prepare('SELECT id FROM matches WHERE id = ?');
 const missedBalls = db.prepare(
@@ -30,20 +31,25 @@ function attachRealtime(server) {
       if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(payload));
     };
 
-    // 2. Forward live balls and chat messages for this match
+    // 2. Forward live balls, chat and commentary for this match
     const onBall = (ball) => {
       if (ball.match_id === matchId) send({ type: 'ball', ...ball });
     };
     const onChat = (message) => {
       if (message.match_id === matchId) send({ type: 'chat', ...message });
     };
+    const onCommentary = (c) => {
+      if (c.match_id === matchId) send({ type: 'commentary', seq: c.seq, text: c.text });
+    };
     ballEvents.on('ball', onBall);
     chatEvents.on('message', onChat);
+    commentaryEvents.on('commentary', onCommentary);
 
     // 3. Stop listening when this fan leaves
     ws.on('close', () => {
       ballEvents.off('ball', onBall);
       chatEvents.off('message', onChat);
+      commentaryEvents.off('commentary', onCommentary);
     });
   });
 }
