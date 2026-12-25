@@ -5,6 +5,7 @@ const db = require('./db');
 const { startSimulator } = require('./simulator');
 const http = require('http');
 const { attachRealtime } = require('./realtime');
+const { registerPredictionRoutes } = require('./predictions');
 
 const app = express();
 app.use(express.json());
@@ -91,6 +92,7 @@ app.get('/api/matches/:id/balls', (req, res) => {
   res.json({ balls });
 });
 
+registerPredictionRoutes(app, requireAuth);
 const PORT = process.env.PORT || 3000;
 const server = http.createServer(app);
 attachRealtime(server);
