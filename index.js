@@ -10,6 +10,7 @@ const { registerPredictionRoutes } = require('./predictions');
 const { registerChatRoutes } = require('./chat');
 const path = require('path');
 const { registerScoreboardRoute } = require('./scoreboard');
+const { registerAskRoute } = require('./ask');
 
 const app = express();
 app.use(express.json());
@@ -100,6 +101,7 @@ app.get('/api/matches/:id/balls', (req, res) => {
 registerPredictionRoutes(app, requireAuth);
 registerChatRoutes(app, requireAuth);
 registerScoreboardRoute(app);
+registerAskRoute(app);
 const PORT = process.env.PORT || 3000;
 const server = http.createServer(app);
 attachRealtime(server);

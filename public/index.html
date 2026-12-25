@@ -169,6 +169,15 @@
       </form>
       <p id="chatError" class="error" role="alert"></p>
     </section>
+        <section class="card">
+      <h2>Ask the match</h2>
+      <form id="askForm" class="row" onsubmit="askMatch(event)">
+        <input id="askText" maxlength="200" placeholder="e.g. How many sixes so far?" aria-label="Question about the match">
+        <button type="submit">Ask</button>
+      </form>
+      <p id="askAnswer" class="ok" aria-live="polite"></p>
+      <p id="askError" class="error" role="alert"></p>
+    </section>
 
     <section class="card" id="authSection">
       <details id="authDetails" open>
@@ -529,6 +538,22 @@
       setTimeout(connect, retryMs);
       retryMs = Math.min(retryMs * 2, 10000);
     };
+  }
+    async function askMatch(event) {
+    event.preventDefault();
+    $('askError').textContent = '';
+    $('askAnswer').textContent = '';
+    const question = $('askText').value.trim();
+    if (!question) return;
+    try {
+      const data = await api(`/api/matches/${MATCH}/ask`, {
+        method: 'POST',
+        body: JSON.stringify({ question }),
+      });
+      $('askAnswer').textContent = data.answer;
+    } catch (err) {
+      $('askError').textContent = err.message;
+    }
   }
 
   renderAuth();
