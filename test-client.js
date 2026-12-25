@@ -6,11 +6,15 @@ const ws = new WebSocket(`ws://localhost:3000/ws?matchId=demo&since=${since}`);
 ws.on('open', () => console.log(`Connected. Asking for balls after ${since}`));
 
 ws.on('message', (data) => {
-  const ball = JSON.parse(data);
+  const msg = JSON.parse(data);
   const time = new Date().toLocaleTimeString();
-  console.log(
-    `${time}  seq ${ball.seq}  over ${ball.over_no}.${ball.ball_in_over}  runs ${ball.runs}${ball.is_wicket ? '  WICKET' : ''}`
-  );
+  if (msg.type === 'chat') {
+    console.log(`${time}  CHAT  ${msg.name}: ${msg.text}`);
+  } else {
+    console.log(
+      `${time}  seq ${msg.seq}  over ${msg.over_no}.${msg.ball_in_over}  runs ${msg.runs}${msg.is_wicket ? '  WICKET' : ''}`
+    );
+  }
 });
 
 ws.on('close', (code, reason) => console.log(`Closed: ${code} ${reason}`));

@@ -1,6 +1,7 @@
 const { WebSocketServer, WebSocket } = require('ws');
 const db = require('./db');
 const { ballEvents } = require('./simulator');
+const { chatEvents } = require('./chat');
 
 const matchExists = db.prepare('SELECT id FROM matches WHERE id = ?');
 const missedBalls = db.prepare(
@@ -20,23 +21,30 @@ function attachRealtime(server) {
       return;
     }
 
-    // 1. Replay the balls this fan missed, in order.
-    // This loop runs without pause, so no new ball can be saved during it.
+    // 1. Replay missed balls, in order
     for (const ball of missedBalls.all(matchId, since)) {
       ws.send(JSON.stringify({ type: 'ball', ...ball }));
     }
 
-    // 2. From now on, forward each new ball to this fan.
+    const send = (payload) => {
+      if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(payload));
+    };
+
+    // 2. Forward live balls and chat messages for this match
     const onBall = (ball) => {
-      if (ball.match_id !== matchId) return;
-      if (ws.readyState === WebSocket.OPEN) {
-        ws.send(JSON.stringify({ type: 'ball', ...ball }));
-      }
+      if (ball.match_id === matchId) send({ type: 'ball', ...ball });
+    };
+    const onChat = (message) => {
+      if (message.match_id === matchId) send({ type: 'chat', ...message });
     };
     ballEvents.on('ball', onBall);
+    chatEvents.on('message', onChat);
 
-    // 3. Stop listening when this fan leaves.
-    ws.on('close', () => ballEvents.off('ball', onBall));
+    // 3. Stop listening when this fan leaves
+    ws.on('close', () => {
+      ballEvents.off('ball', onBall);
+      chatEvents.off('message', onChat);
+    });
   });
 }
 
