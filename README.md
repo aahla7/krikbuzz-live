@@ -14,6 +14,8 @@ A live cricket match centre. Fans follow a demo match in real time, see every ba
 - **Leaderboard:** live standings, with the top three highlighted.
 - **Fan chat:** realtime chat with a rate limit and moderation.
 - **Ask the match:** answers questions about the score, wickets, overs, run rate, fours, sixes, the last over, the top scorer and the prediction leader.
+- **Voice Ask:** press **🎤 Speak**, ask a question out loud, and hear the answer. Needs a browser with speech recognition (Chrome or Edge), and microphone permission.
+- **Offline scorecard (PWA):** a service worker keeps the app page and the last scoreboard, so the score still shows with no connection. The page shows "Offline" in the header. The app can be added to the home screen.
 - **Innings summary:** when an innings ends, the Live tab shows three highlights. The facts come from the stored balls, and the AI words them. Any number the AI adds that isn't in the facts is rejected, and plain highlights are shown instead.
 - **Run Chase:** a browser game. Time your swing as the ball reaches the bat.
 - **Accounts:** sign up and log in. Fans and admins have different permissions.

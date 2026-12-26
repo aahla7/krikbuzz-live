@@ -4,6 +4,8 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Krikbuzz Live</title>
+<link rel="manifest" href="/manifest.json">
+<meta name="theme-color" content="#0b1020">
 <style>
   :root {
     --bg: #0b1020; --card: #151d33; --card2: #1c2748; --line: #2a3766;
@@ -237,6 +239,7 @@
         <form id="askForm" class="row" onsubmit="askMatch(event)">
           <input id="askText" maxlength="200" placeholder="e.g. How many sixes so far?" aria-label="Question about the match">
           <button type="submit">Ask</button>
+        <button type="button" id="micBtn" class="ghost" aria-label="Ask the match by voice">🎤 Speak</button>
         </form>
         <p id="askAnswer" class="ok" aria-live="polite"></p>
         <p id="askError" class="error" role="alert"></p>
@@ -635,6 +638,10 @@
         body: JSON.stringify({ question }),
       });
       $('askAnswer').textContent = data.answer;
+      if (event.speak && 'speechSynthesis' in window) {
+        speechSynthesis.cancel();
+        speechSynthesis.speak(new SpeechSynthesisUtterance(data.answer));
+      }
     } catch (err) {
       $('askError').textContent = err.message;
     }
@@ -962,6 +969,52 @@
       swing();
     }
   }); 
+
+  // ----- Voice: ask the match by speaking -----
+
+  function setupVoice() {
+    const btn = $('micBtn');
+    const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SpeechRec) {
+      btn.classList.add('hidden'); // this browser can't listen, so hide the button
+      return;
+    }
+    const rec = new SpeechRec();
+    rec.lang = 'en-IN';
+    rec.interimResults = false;
+    rec.maxAlternatives = 1;
+
+    btn.addEventListener('click', () => {
+      $('askError').textContent = '';
+      btn.textContent = '🎧 Listening…';
+      try { rec.start(); } catch (err) { /* already listening */ }
+    });
+    rec.onresult = (e) => {
+      const question = e.results[0][0].transcript;
+      $('askText').value = question;
+      askMatch({ preventDefault() {}, speak: true });
+    };
+    rec.onerror = (e) => {
+      $('askError').textContent = e.error === 'not-allowed'
+        ? 'Microphone permission was blocked. Allow it in the browser settings.'
+        : 'I could not hear that. Try again.';
+    };
+    rec.onend = () => { btn.textContent = '🎤 Speak'; };
+  }
+  setupVoice();
+
+  // ----- Offline support: keep the last scoreboard when the connection drops -----
+
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('/sw.js');
+  }
+  window.addEventListener('offline', () => {
+    setConn('Offline: showing the last scoreboard', 'reconnecting');
+  });
+  window.addEventListener('online', () => {
+    setConn('Reconnecting…', 'reconnecting');
+    loadScore();
+  });
 
   // ----- Start -----
 
