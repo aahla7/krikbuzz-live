@@ -26,8 +26,8 @@ function bucketFor(runs) {
 const lastSeq = db.prepare('SELECT COALESCE(MAX(seq), 0) AS last FROM balls WHERE match_id = ?');
 
 // Works out which over is open for predictions right now
-function upcomingOver(matchId) {
-  const s = lastSeq.get(matchId).last;
+// Given the number of legal balls bowled so far, which over is open
+function upcomingFor(s) {
   // If the last ball ended an over, the next over is about to start.
   // Otherwise the current over is underway, so the one after it is open.
   const overIndex = s % 6 === 0 ? s / 6 : Math.floor(s / 6) + 1;
@@ -36,6 +36,16 @@ function upcomingOver(matchId) {
     innings: Math.floor(legalBalls / 120) + 1,
     over: Math.floor((legalBalls % 120) / 6) + 1,
   };
+}
+
+function upcomingOver(matchId) {
+  return upcomingFor(lastSeq.get(matchId).last);
+}
+
+// 10 for the right bucket, 3 for the neighbouring one, 0 otherwise
+function pointsFor(predicted, actual) {
+  const distance = Math.abs(BUCKETS.indexOf(predicted) - BUCKETS.indexOf(actual));
+  return distance === 0 ? 10 : distance === 1 ? 3 : 0;
 }
 
 const overRuns = db.prepare(
@@ -49,8 +59,7 @@ const setPoints = db.prepare('UPDATE predictions SET points = ? WHERE id = ?');
 function scoreOver(matchId, innings, overNo) {
   const actual = bucketFor(overRuns.get(matchId, innings, overNo).runs ?? 0);
   for (const p of unscored.all(matchId, innings, overNo)) {
-    const distance = Math.abs(BUCKETS.indexOf(p.bucket) - BUCKETS.indexOf(actual));
-    const points = distance === 0 ? 10 : distance === 1 ? 3 : 0;
+    const points = pointsFor(p.bucket, actual);
     setPoints.run(points, p.id);
   }
 }
@@ -112,4 +121,4 @@ function registerPredictionRoutes(app, requireAuth) {
   });
 }
 
-module.exports = { registerPredictionRoutes };
+module.exports = { registerPredictionRoutes, upcomingFor, pointsFor, bucketFor, BUCKETS };

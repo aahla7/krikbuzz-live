@@ -144,4 +144,4 @@ function registerInningsRoute(app) {
   });
 }
 
-module.exports = { registerInningsRoute, buildSummary };
+module.exports = { registerInningsRoute, buildSummary, factHighlights, numbersIn };
