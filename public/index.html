@@ -61,7 +61,7 @@
   .strip { display: flex; gap: 10px; overflow-x: auto; padding: 4px 2px 10px; scroll-snap-type: x mandatory; }
   .over-card {
     flex: 0 0 auto; width: 150px; scroll-snap-align: start; background: var(--card2);
-    border: 1px solid var(--line); border-radius: 14px; padding: 10px;
+    border: 1px solid var(--line); border-radius: 14px; padding: 10px; animation: rise .3s ease both;
   }
   .over-card.current { border-color: var(--green); box-shadow: 0 0 0 1px var(--green) inset; }
   .over-card .title { font-weight: 800; font-size: 14px; }
@@ -69,7 +69,7 @@
   .chips { display: flex; gap: 5px; flex-wrap: wrap; }
   .chip {
     width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center;
-    font-weight: 800; font-size: 13px; background: #2a3766;
+    font-weight: 800; font-size: 13px; background: #2a3766; animation: pop .35s ease both;
   }
   .chip.dot { background: #334155; color: #cbd5e1; }
   .chip.run { background: #1e3a8a; }
@@ -484,7 +484,7 @@
     strip.scrollLeft = strip.scrollWidth;
   }
 
-    function recordBall(ball) {
+  function recordBall(ball) {
     const key = `${ball.innings}-${ball.over_no}`;
     if (!overs.has(key)) {
       overs.set(key, { innings: ball.innings, over: ball.over_no, balls: [] });
@@ -492,22 +492,7 @@
     }
     overs.get(key).balls.push(ball);
     currentOverKey = key;
-  }  function recordBall(ball) {
-    const key = `${ball.innings}-${ball.over_no}`;
-    if (!overs.has(key)) {
-      overs.set(key, { innings: ball.innings, over: ball.over_no, balls: [] });
-      if (overs.size > 60) overs.delete(overs.keys().next().value);
-    }
-    overs.get(key).balls.push(ball);
-    currentOverKey = key;
-  }  function recordBall(ball) {
-    const key = `${ball.innings}-${ball.over_no}`;
-    if (!overs.has(key)) {
-      overs.set(key, { innings: ball.innings, over: ball.over_no, balls: [] });
-      if (overs.size > 60) overs.delete(overs.keys().next().value);
-    }
-    overs.get(key).balls.push(ball);
-    currentOverKey = key;
+    renderStrip();
   }
 
   // ----- Predictions -----
@@ -674,11 +659,15 @@
     }, 300);
   }
 
-    let replayMode = false;
-  let replayBalls = [];
-  let replayTimer = null;
+  function handleBall(ball) {
+    if (ball.seq <= lastSeq) return;
+    lastSeq = ball.seq;
+    recordBall(ball);
 
-  function makeFeedItem(ball) {
+    const feed = $('feed');
+    const empty = feed.querySelector('.empty');
+    if (empty) empty.remove();
+
     const kind = ball.is_wicket ? 'wicket' : ball.runs === 4 ? 'four' : ball.runs === 6 ? 'six' : '';
     const li = document.createElement('li');
     li.className = `ball ${kind}`;
@@ -702,48 +691,15 @@
     comm.textContent = ball.commentary || '';
     body.append(res, comm);
     li.append(over, body);
-    return li;
-  }
 
-  // Replayed balls are drawn once, when the replay goes quiet
-  function flushReplay() {
-    replayMode = false;
-    const feed = $('feed');
-    for (const ball of replayBalls) recordBall(ball);
-    const recent = replayBalls.slice(-40);
-    if (recent.length) {
-      feed.innerHTML = '';
-      for (const ball of recent) feed.prepend(makeFeedItem(ball)); // newest ends up on top
-    }
-    replayBalls = [];
-    renderStrip();
-    scheduleRefresh();
-  }
-
-  function handleBall(ball) {
-    if (ball.seq <= lastSeq) return;
-    lastSeq = ball.seq;
-
-    if (replayMode) {
-      replayBalls.push(ball);
-      clearTimeout(replayTimer);
-      replayTimer = setTimeout(flushReplay, 300);
-      return;
-    }
-
-    recordBall(ball);
-    renderStrip();
-    queueLiveBall(ball);
-
-    const feed = $('feed');
-    const empty = feed.querySelector('.empty');
-    if (empty) empty.remove();
-    feed.prepend(makeFeedItem(ball));
+    feed.prepend(li);
     while (feed.children.length > 40) feed.lastChild.remove();
 
-    if (ball.is_wicket) { toast('WICKET! 🎯', 'wkt'); flashHero('flash-wkt'); }
-    else if (ball.runs === 6) { toast('SIX! 💥', 'six'); flashHero('flash-boundary'); }
-    else if (ball.runs === 4) { toast('FOUR! 🔥', 'four'); flashHero('flash-boundary'); }
+    if (Date.now() > replayUntil) {
+      if (ball.is_wicket) { toast('WICKET! 🎯', 'wkt'); flashHero('flash-wkt'); }
+      else if (ball.runs === 6) { toast('SIX! 💥', 'six'); flashHero('flash-boundary'); }
+      else if (ball.runs === 4) { toast('FOUR! 🔥', 'four'); flashHero('flash-boundary'); }
+    }
 
     scheduleRefresh();
   }
@@ -760,7 +716,7 @@
     socket.onopen = () => {
       setConn('Live', 'live');
       retryMs = 1000;
-      replayMode = true;
+      replayUntil = Date.now() + 1500;
     };
 
     socket.onmessage = (event) => {
