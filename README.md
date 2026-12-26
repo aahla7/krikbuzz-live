@@ -159,3 +159,33 @@ npm run loadtest -- https://krikbuzz-live-3708.onrender.com 50 30
 5. To keep the free instance awake, point an uptime monitor at `/api/health` every 5 minutes.
 
 Deploys reset the free instance's disk, so the demo match starts again from ball 1 after each deploy.
+
+## Test logins
+
+- **Fan:** sign up with any email and a password of 6+ characters.
+- **Admin:** use the `ADMIN_EMAIL` and `ADMIN_PASSWORD` you set in `.env` or on Render. Never commit the password.
+
+## Feature status
+
+| Feature | Status |
+|---|---|
+| Auth and roles (M1) | Done |
+| Live feed, scoreboard, replay (M2, M3) | Done, tested with 50 clients on the live link |
+| Predictions and leaderboard (M4) | Done |
+| Fan chat, rate limit, moderation (M5) | Done. Moderation uses a word list and an AI check. |
+| AI commentary (M6a) | Partly. Balls are batched in threes, and fallback lines are used when the AI is rate limited. |
+| Ask the match (M6b) | Done. Fixed rules over stored balls, so no AI-invented numbers. |
+| Responsive UI and states (M7) | Done |
+| Innings summary (G2) | Done |
+| Offline scorecard (bonus) | Done |
+| Voice Ask the match (bonus) | Done, in Chrome and Edge |
+| Redis pub/sub (G1) | Not done |
+| Push notifications (bonus) | Not done |
+
+## AI usage log
+
+- **Commentary:** Groq model `openai/gpt-oss-20b`. Prompt: one short line per ball, using only the facts given.
+- **Chat moderation:** word list first, then Groq model `GROQ_MODERATION_MODEL`.
+- **Innings summary:** Groq model, with a check that every number in the reply appears in the facts.
+- **Ask the match:** no AI. Answers come from SQL queries over the stored balls.
+- **AI tools used in building this project:** Claude helped write and debug the code. Every line was reviewed and tested by me.
