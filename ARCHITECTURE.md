@@ -85,6 +85,12 @@ The simulator never waits on the AI. Commentary is added later, and each comment
 
 **Top scorer.** Each ball records the striker. The top scorer is the batter with the most runs across the match, with ties broken by fewer balls faced.
 
+## Innings summary (G2)
+
+When an innings reaches 120 legal balls, the summary is built from the stored balls: the total, the boundaries, the top scorer for the innings and the best over. The summary is worked out on request, so nothing extra is stored.
+
+The AI is asked to write three highlight sentences from those facts. Its reply is checked in code: every number in the three lines must also appear in the facts. If the AI fails, its reply is malformed, or it includes a number that isn't in the facts, the server uses plain highlights built directly from the facts. The response says which one was used (`source`). Successful AI replies are cached in memory, so each innings is worded once.
+
 ## Decisions and trade-offs
 
 | Decision | Why | What it costs |

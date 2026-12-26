@@ -74,6 +74,8 @@
   .chip.four { background: var(--yellow); color: #422006; }
   .chip.six { background: var(--purple); color: #2e1065; }
   .chip.wkt { background: var(--red); }
+  .summary-lines li { padding: 8px 0; border-bottom: 1px solid var(--line); }
+  .summary-lines li:last-child { border-bottom: 0; }
 
   .toast {
     position: fixed; left: 50%; bottom: 20px; transform: translate(-50%, 160%);
@@ -190,6 +192,12 @@
           <div class="stat"><b id="statOvers">–</b><span>Overs</span></div>
           <div class="stat"><b id="statRate">–</b><span>Run rate</span></div>
         </div>
+      </section>
+
+      <section class="card span2 hidden" id="inningsCard" aria-live="polite">
+        <h2 id="inningsTitle">Innings summary</h2>
+        <ul id="inningsLines" class="summary-lines"></ul>
+        <p id="inningsSource" class="muted"></p>
       </section>
 
       <section class="card span2">
@@ -402,8 +410,34 @@
       $('statWkts').textContent = s.wickets;
       $('statOvers').textContent = s.overs;
       $('statRate').textContent = s.runRate;
+      loadInningsSummary(s.innings);
     } catch (err) {
       $('scoreMeta').textContent = 'Could not load the scoreboard';
+    }
+  }
+
+  // ----- Innings summary (shown once an innings is over) -----
+
+  let shownInnings = null;
+
+  async function loadInningsSummary(currentInnings) {
+    const finished = currentInnings - 1;
+    if (finished < 1 || shownInnings === finished) return;
+    try {
+      const s = await api(`/api/matches/${MATCH}/innings/${finished}/summary`);
+      shownInnings = finished;
+      $('inningsTitle').textContent = `Innings ${s.innings} summary: ${s.runs}/${s.wickets} in 20 overs`;
+      const list = $('inningsLines');
+      list.innerHTML = '';
+      for (const line of s.highlights) {
+        const li = document.createElement('li');
+        li.textContent = line;
+        list.appendChild(li);
+      }
+      $('inningsSource').textContent = s.source === 'ai' ? 'Highlights written by AI from the match data.' : 'Highlights from the match data.';
+      $('inningsCard').classList.remove('hidden');
+    } catch (err) {
+      // The summary will be tried again on the next score update
     }
   }
 

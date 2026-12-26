@@ -11,6 +11,7 @@ const { registerChatRoutes } = require('./chat');
 const path = require('path');
 const { registerScoreboardRoute } = require('./scoreboard');
 const { registerAskRoute } = require('./ask');
+const { registerInningsRoute } = require('./innings');
 const { ensureAdmin, registerAdminRoutes } = require('./admin');
 
 const app = express();
@@ -103,6 +104,7 @@ registerPredictionRoutes(app, requireAuth);
 registerChatRoutes(app, requireAuth);
 registerScoreboardRoute(app);
 registerAskRoute(app);
+registerInningsRoute(app);
 ensureAdmin();
 registerAdminRoutes(app, requireAuth, requireAdmin);
 const PORT = process.env.PORT || 3000;

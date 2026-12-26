@@ -249,3 +249,23 @@ test('ask says what it can answer when the question is off topic', async () => {
   assert.equal(r.status, 200);
   assert.ok(r.data.answer.startsWith('I can answer questions'));
 });
+
+// ----- Innings summary -----
+
+test('innings summary is refused until the innings ends, then gives three highlights', async () => {
+  const early = await call('GET', '/api/matches/demo/innings/1/summary');
+  assert.equal(early.status, 404);
+
+  // Simulate balls until the first innings has its 120 legal balls
+  const admin = await call('POST', '/api/auth/login', { body: { email: ADMIN_EMAIL, password: ADMIN_PASSWORD } });
+  let summary = null;
+  for (let i = 0; i < 150 && !summary; i++) {
+    await call('POST', '/api/matches/demo/simulate', { token: admin.data.token });
+    const r = await call('GET', '/api/matches/demo/innings/1/summary');
+    if (r.status === 200) summary = r.data;
+  }
+  assert.ok(summary, 'the innings finished');
+  assert.equal(summary.highlights.length, 3);
+  assert.ok(['ai', 'facts'].includes(summary.source));
+  assert.equal(typeof summary.runs, 'number');
+});

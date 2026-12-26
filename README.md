@@ -14,6 +14,7 @@ A live cricket match centre. Fans follow a demo match in real time, see every ba
 - **Leaderboard:** live standings, with the top three highlighted.
 - **Fan chat:** realtime chat with a rate limit and moderation.
 - **Ask the match:** answers questions about the score, wickets, overs, run rate, fours, sixes, the last over, the top scorer and the prediction leader.
+- **Innings summary:** when an innings ends, the Live tab shows three highlights. The facts come from the stored balls, and the AI words them. Any number the AI adds that isn't in the facts is rejected, and plain highlights are shown instead.
 - **Run Chase:** a browser game. Time your swing as the ball reaches the bat.
 - **Accounts:** sign up and log in. Fans and admins have different permissions.
 
@@ -144,6 +145,7 @@ npm run loadtest -- https://krikbuzz-live-3708.onrender.com 50 30
 | `GET /api/matches/:id/chat` | Anyone | Recent chat messages |
 | `POST /api/matches/:id/chat` | Logged in | `{ text }`. 201 when posted, 429 when rate limited, 422 when blocked, 503 when moderation is unavailable. |
 | `POST /api/matches/:id/ask` | Anyone | `{ question }`. Returns `{ answer }`. |
+| `GET /api/matches/:id/innings/:n/summary` | Anyone | Summary of a finished innings, with three highlights and `source` (`ai` or `facts`). 404 until the innings has 120 balls. |
 | `POST /api/matches/:id/simulate` | Admin only | Adds one ball now. Returns `{ ball }`. |
 
 ## Deploying on Render
