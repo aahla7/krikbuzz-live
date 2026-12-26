@@ -17,8 +17,11 @@ db.exec(`
   );
 `);
 
-// Quick first check. Replace or extend this list with your own words.
-const BLOCKED_WORDS = ['idiot', 'stupid', 'loser'];
+// Quick first check. Words and phrases, matched anywhere in the message.
+const BLOCKED_WORDS = [
+  'idiot', 'stupid', 'loser', 'worthless', 'shut up', 'get lost',
+  'go away', 'nobody wants you', 'nobody wants u', 'not wanted here',
+];
 
 function wordListBlocks(text) {
   const lower = text.toLowerCase();
@@ -108,12 +111,21 @@ function registerChatRoutes(app, requireAuth) {
       return res.status(429).json({ error: 'too many messages: max 5 per 10 seconds' });
     }
 
-    let blocked = wordListBlocks(text);
-    if (!blocked) {
-      blocked = (await aiSaysAbusive(text)) === true;
-    }
-    if (blocked) {
+    // Step 1: the word list. Blocked messages never reach the AI.
+    if (wordListBlocks(text)) {
       return res.status(422).json({ error: 'message blocked by moderation' });
+    }
+
+    // Step 2: the AI check. If it can't answer, hold the message back
+    // rather than post something nobody has checked (fail closed).
+    if (GROQ_KEY) {
+      const verdict = await aiSaysAbusive(text);
+      if (verdict === null) {
+        return res.status(503).json({ error: 'moderation is unavailable, please try again in a moment' });
+      }
+      if (verdict === true) {
+        return res.status(422).json({ error: 'message blocked by moderation' });
+      }
     }
 
     const result = insertMessage.run(matchId, req.user.id, text);

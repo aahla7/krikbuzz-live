@@ -1,6 +1,7 @@
 const { DatabaseSync } = require('node:sqlite');
 
-const db = new DatabaseSync('data.sqlite');
+// Tests set DB_FILE so they never touch the real database
+const db = new DatabaseSync(process.env.DB_FILE || 'data.sqlite');
 
 db.exec(`
   CREATE TABLE IF NOT EXISTS users (
@@ -31,6 +32,12 @@ db.exec(`
     UNIQUE (match_id, seq)
   );
 `);
+
+// Older databases were created before balls had a batter column. Add it once.
+const ballColumns = db.prepare('PRAGMA table_info(balls)').all();
+if (!ballColumns.some((col) => col.name === 'batter')) {
+  db.exec('ALTER TABLE balls ADD COLUMN batter TEXT');
+}
 
 // Create the always-live demo match once
 db.prepare(

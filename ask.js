@@ -22,6 +22,15 @@ const lastCompletedOver = db.prepare(`
   LIMIT 1
 `);
 
+const topScorer = db.prepare(`
+  SELECT batter AS name, SUM(runs) AS runs, COUNT(*) AS balls
+  FROM balls
+  WHERE match_id = ? AND batter IS NOT NULL
+  GROUP BY batter
+  ORDER BY runs DESC, balls ASC, batter
+  LIMIT 1
+`);
+
 const predictionLeader = db.prepare(`
   SELECT users.name, COALESCE(SUM(predictions.points), 0) AS points
   FROM predictions
@@ -39,10 +48,13 @@ function oversText(legalBalls) {
 function answerQuestion(matchId, question) {
   const q = question.toLowerCase();
 
-  // Questions the data can't answer. Say so instead of guessing.
-  if (/top (run )?scor|highest scor|best batter|who scored|batter/.test(q)) {
+  // Top scorer, from the batter recorded on each ball
+  if (/top (run )?scor|highest scor|best batter|most runs|who scored the most/.test(q)) {
+    const top = topScorer.get(matchId);
     return {
-      answer: "I can't answer that yet. The feed records runs for the team, not for individual batters, so there are no player scores to compare.",
+      answer: top
+        ? `${top.name} is the top scorer so far with ${top.runs} runs off ${top.balls} balls.`
+        : 'No batter has scored yet.',
     };
   }
 
@@ -85,7 +97,7 @@ function answerQuestion(matchId, question) {
   }
 
   return {
-    answer: "I can answer questions about this match's score, wickets, overs, run rate, fours, sixes, the last over, or the prediction leader. Try one of those.",
+    answer: "I can answer questions about this match's score, wickets, overs, run rate, fours, sixes, the last over, the top scorer, or the prediction leader. Try one of those.",
   };
 }
 
